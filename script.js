@@ -473,8 +473,16 @@ function renderProjects() {
           </div>
           <p class="list-card-desc">${p.desc}</p>
           <div class="tech-row">
-            ${p.tech.map((t) => `<span class="tech-tag">${t}</span>`).join("")}
-          </div>
+            ${p.tech
+              .map((t) => {
+                if (t.includes(":")) {
+                  const [label, ...rest] = t.split(":");
+                  return `<div class="tech-group-line"><strong>${label.trim()}:</strong> ${rest.join(":").trim()}</div>`;
+                }
+                return `<span class="tech-tag">${t}</span>`;
+              })
+             .join("")}
+            </div>
         </div>
         <div class="project-footer">
           <div class="project-links-group">
@@ -694,7 +702,9 @@ window.editItem = (collection, id) => {
     document.getElementById("proj-edit-id").value = item.id;
     document.getElementById("proj-title").value = item.title;
     document.getElementById("proj-category").value = item.category;
-    document.getElementById("proj-tech").value = item.tech.join(", ");
+    document.getElementById("proj-tech").value = item.tech.some((t) => t.includes(":"))
+    ? item.tech.join("\n")
+    : item.tech.join(", ");
     document.getElementById("proj-visibility").value = item.visibility;
     document.getElementById("proj-github").value = item.github || item.link || "";
     document.getElementById("proj-live").value = item.live || "";
@@ -1102,10 +1112,15 @@ document.getElementById("add-proj-form").addEventListener("submit", async (e) =>
   const file = document.getElementById("proj-file").files[0];
   try {
     const uploaded = await processUploadedFile(file);
+    const rawTech = document.getElementById("proj-tech").value.trim();
+    const parsedTech = rawTech.includes("\n") || rawTech.includes(":")
+      ? rawTech.split("\n").map((t) => t.trim()).filter(Boolean)
+      : rawTech.split(",").map((t) => t.trim()).filter(Boolean);
+
     const payload = {
       title: document.getElementById("proj-title").value.trim(),
       category: document.getElementById("proj-category").value,
-      tech: document.getElementById("proj-tech").value.split(",").map((t) => t.trim()).filter(Boolean),
+      tech: parsedTech,
       visibility: document.getElementById("proj-visibility").value,
       github: document.getElementById("proj-github").value.trim(),
       live: document.getElementById("proj-live").value.trim(),

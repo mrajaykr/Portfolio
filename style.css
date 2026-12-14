@@ -737,6 +737,18 @@ a {
   color: var(--muted);
 }
 
+.tech-group-line {
+  width: 100%;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.tech-group-line strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .project-footer {
   display: flex;
   align-items: center;
