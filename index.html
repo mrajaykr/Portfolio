@@ -16,9 +16,7 @@
     <!-- Top Navbar -->
     <header class="navbar">
       <div class="nav-container">
-        <a href="#home" class="brand" aria-label="Home">
-          <span class="brand-logo" id="brand-initial">A</span>
-        </a>
+        <div class="nav-spacer" aria-hidden="true"></div>
 
         <nav class="nav-links" id="nav-links">
           <a href="#home" class="nav-link active" data-section="home">
@@ -68,7 +66,7 @@
         <div class="sidebar-card">
           <div class="avatar-wrap">
             <div class="avatar-ring">
-              <img id="profile-photo" src="profile.jpg" alt="Ajay Kumar"
+              <img id="profile-photo" src="profile.jpg" alt="Ajay Kumar" draggable="false"
                    onerror="this.style.display='none'; document.getElementById('avatar-fallback').style.display='flex';" />
               <div id="avatar-fallback" class="avatar-fallback">AK</div>
             </div>
@@ -278,6 +276,7 @@
           <i data-lucide="x"></i>
         </button>
       </div>
+      <p class="muted" style="margin-bottom: 14px;">Default passcode: <code>admin123</code></p>
       <form id="admin-login-form" class="form-stack">
         <input type="password" id="admin-pass-input" placeholder="Enter admin passcode" required />
         <p id="login-error" class="error-text"></p>
@@ -290,7 +289,6 @@
   <div id="admin-app" class="hidden">
     <aside class="admin-sidebar">
       <div class="brand">
-        <span class="brand-logo">A</span>
         <span class="brand-name">Admin CMS</span>
       </div>
 
@@ -362,23 +360,24 @@
             <input type="file" id="edit-photo-file" accept="image/*" />
           </div>
 
+          <!-- Drag-to-Adjust Profile Photo -->
           <div class="field full-span">
             <label>Adjust Profile Photo</label>
-            <div class="photo-adjust-box">
-              <div class="avatar-ring admin-avatar-preview">
-                <img id="admin-photo-preview" src="profile.jpg" alt="Preview" />
+            <div class="photo-drag-editor">
+              <div id="photo-drag-stage" class="avatar-ring drag-avatar-stage" title="Drag photo to adjust position">
+                <img id="admin-photo-preview" src="profile.jpg" alt="Preview" draggable="false" />
               </div>
-              <div class="adjust-sliders">
-                <label>Zoom <span id="zoom-val">100%</span>
-                  <input type="range" id="photo-zoom" min="1" max="2.2" step="0.05" value="1" />
-                </label>
-                <label>Left / Right <span id="pos-x-val">50%</span>
-                  <input type="range" id="photo-pos-x" min="0" max="100" step="1" value="50" />
-                </label>
-                <label>Up / Down <span id="pos-y-val">0%</span>
-                  <input type="range" id="photo-pos-y" min="0" max="100" step="1" value="0" />
-                </label>
-                <button type="button" id="reset-photo-pos" class="mini-btn" style="width: fit-content;">Reset Position</button>
+              <div class="photo-drag-controls">
+                <p class="drag-hint">
+                  <i data-lucide="move"></i>
+                  <span>Photo ko seedha drag karke adjust karo (scroll wheel se zoom bhi kar sakte ho)</span>
+                </p>
+                <div class="zoom-toolbar">
+                  <button type="button" id="zoom-out-btn" class="mini-btn" aria-label="Zoom Out">−</button>
+                  <span id="zoom-val" class="zoom-readout">100%</span>
+                  <button type="button" id="zoom-in-btn" class="mini-btn" aria-label="Zoom In">+</button>
+                  <button type="button" id="reset-photo-pos" class="mini-btn">Reset</button>
+                </div>
               </div>
             </div>
           </div>

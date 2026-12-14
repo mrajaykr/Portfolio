@@ -25,7 +25,7 @@ const DEVICON_MAP = {
 };
 
 const DEFAULT_DATA = {
-  passcode: "#ajay135A",
+  passcode: "admin123",
   profile: {
     name: "Ajay Kumar",
     role: "Full Stack Web Developer",
@@ -37,7 +37,7 @@ const DEFAULT_DATA = {
     github: "https://github.com/mrajaykr",
     linkedin: "https://linkedin.com/in/mrajaykumar1",
     photo: "profile.jpg",
-    photoPos: { x: 50, y: 0, zoom: 1 },
+    photoTransform: { tx: 0, ty: 0, zoom: 1 },
     resumeData: "",
     resumeName: ""
   },
@@ -244,7 +244,11 @@ let quickUploadTarget = null;
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : structuredClone(DEFAULT_DATA);
+    const parsed = raw ? JSON.parse(raw) : structuredClone(DEFAULT_DATA);
+    if (!parsed.profile.photoTransform) {
+      parsed.profile.photoTransform = { tx: 0, ty: 0, zoom: 1 };
+    }
+    return parsed;
   } catch {
     return structuredClone(DEFAULT_DATA);
   }
@@ -267,10 +271,13 @@ function showToast(msg) {
   setTimeout(() => el.classList.add("hidden"), 2600);
 }
 
-function applyPhotoStyle(imgEl, pos) {
-  const { x = 50, y = 0, zoom = 1 } = pos || {};
-  imgEl.style.objectPosition = `${x}% ${y}%`;
-  imgEl.style.transform = `scale(${zoom})`;
+function clamp(val, min, max) {
+  return Math.min(max, Math.max(min, val));
+}
+
+function applyPhotoTransform(imgEl, t) {
+  const { tx = 0, ty = 0, zoom = 1 } = t || {};
+  imgEl.style.transform = `translate(${tx}%, ${ty}%) scale(${zoom})`;
 }
 
 /* Compress images before storing in localStorage so multiple uploads fit easily */
@@ -324,7 +331,6 @@ function processUploadedFile(file) {
 function renderViewer() {
   const { profile, skills, certifications, education, internships, achievement } = state;
 
-  document.getElementById("brand-initial").textContent = profile.name.charAt(0).toUpperCase();
   document.getElementById("sidebar-name").textContent = profile.name;
   document.getElementById("sidebar-role").textContent = profile.role;
 
@@ -347,7 +353,7 @@ function renderViewer() {
   const fallbackEl = document.getElementById("avatar-fallback");
   if (profile.photo) {
     photoEl.src = profile.photo;
-    applyPhotoStyle(photoEl, profile.photoPos);
+    applyPhotoTransform(photoEl, profile.photoTransform);
     photoEl.style.display = "block";
     fallbackEl.style.display = "none";
   } else {
@@ -547,17 +553,11 @@ function renderAdmin() {
   document.getElementById("edit-linkedin").value = profile.linkedin;
   document.getElementById("edit-summary").value = profile.summary;
 
-  const pos = profile.photoPos || { x: 50, y: 0, zoom: 1 };
+  const t = profile.photoTransform || { tx: 0, ty: 0, zoom: 1 };
   const adminPreview = document.getElementById("admin-photo-preview");
   adminPreview.src = profile.photo || "profile.jpg";
-  applyPhotoStyle(adminPreview, pos);
-
-  document.getElementById("photo-zoom").value = pos.zoom;
-  document.getElementById("photo-pos-x").value = pos.x;
-  document.getElementById("photo-pos-y").value = pos.y;
-  document.getElementById("zoom-val").textContent = `${Math.round(pos.zoom * 100)}%`;
-  document.getElementById("pos-x-val").textContent = `${pos.x}%`;
-  document.getElementById("pos-y-val").textContent = `${pos.y}%`;
+  applyPhotoTransform(adminPreview, t);
+  document.getElementById("zoom-val").textContent = `${Math.round(t.zoom * 100)}%`;
 
   document.getElementById("resume-file-status").textContent = profile.resumeName
     ? `Uploaded: ${profile.resumeName}`
@@ -767,6 +767,83 @@ document.getElementById("quick-upload-input").addEventListener("change", async (
   }
 });
 
+/* ================= DRAG-TO-ADJUST PROFILE PHOTO ================= */
+const dragStage = document.getElementById("photo-drag-stage");
+let isDraggingPhoto = false;
+let dragStartX = 0;
+let dragStartY = 0;
+let startTx = 0;
+let startTy = 0;
+
+function syncPhotoTransformUI() {
+  const t = state.profile.photoTransform;
+  applyPhotoTransform(document.getElementById("admin-photo-preview"), t);
+  applyPhotoTransform(document.getElementById("profile-photo"), t);
+  document.getElementById("zoom-val").textContent = `${Math.round(t.zoom * 100)}%`;
+}
+
+dragStage.addEventListener("pointerdown", (e) => {
+  isDraggingPhoto = true;
+  dragStage.classList.add("dragging");
+  dragStage.setPointerCapture(e.pointerId);
+  dragStartX = e.clientX;
+  dragStartY = e.clientY;
+  startTx = state.profile.photoTransform.tx || 0;
+  startTy = state.profile.photoTransform.ty || 0;
+});
+
+dragStage.addEventListener("pointermove", (e) => {
+  if (!isDraggingPhoto) return;
+  const rect = dragStage.getBoundingClientRect();
+  const dxPct = ((e.clientX - dragStartX) / rect.width) * 100;
+  const dyPct = ((e.clientY - dragStartY) / rect.height) * 100;
+  const limit = 45 * (state.profile.photoTransform.zoom || 1);
+
+  state.profile.photoTransform.tx = Math.round(clamp(startTx + dxPct, -limit, limit) * 10) / 10;
+  state.profile.photoTransform.ty = Math.round(clamp(startTy + dyPct, -limit, limit) * 10) / 10;
+  syncPhotoTransformUI();
+});
+
+function stopPhotoDrag() {
+  if (!isDraggingPhoto) return;
+  isDraggingPhoto = false;
+  dragStage.classList.remove("dragging");
+  saveState();
+}
+
+dragStage.addEventListener("pointerup", stopPhotoDrag);
+dragStage.addEventListener("pointercancel", stopPhotoDrag);
+
+dragStage.addEventListener(
+  "wheel",
+  (e) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.1 : -0.1;
+    adjustZoom(delta);
+  },
+  { passive: false }
+);
+
+function adjustZoom(delta) {
+  const next = Math.round(clamp((state.profile.photoTransform.zoom || 1) + delta, 1, 2.5) * 100) / 100;
+  state.profile.photoTransform.zoom = next;
+  const limit = 45 * next;
+  state.profile.photoTransform.tx = clamp(state.profile.photoTransform.tx || 0, -limit, limit);
+  state.profile.photoTransform.ty = clamp(state.profile.photoTransform.ty || 0, -limit, limit);
+  syncPhotoTransformUI();
+  saveState();
+}
+
+document.getElementById("zoom-in-btn").addEventListener("click", () => adjustZoom(0.1));
+document.getElementById("zoom-out-btn").addEventListener("click", () => adjustZoom(-0.1));
+
+document.getElementById("reset-photo-pos").addEventListener("click", () => {
+  state.profile.photoTransform = { tx: 0, ty: 0, zoom: 1 };
+  syncPhotoTransformUI();
+  saveState();
+  showToast("Photo position reset!");
+});
+
 /* ================= EVENT LISTENERS ================= */
 // Theme Toggle
 const savedTheme = localStorage.getItem("ajay_theme") || "light";
@@ -889,13 +966,14 @@ document.querySelectorAll(".admin-tab").forEach((tab) => {
   });
 });
 
-// Profile Photo Upload & Adjust
+// Profile Photo Upload
 document.getElementById("edit-photo-file").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   try {
     const res = await processUploadedFile(file);
     state.profile.photo = res.data;
+    state.profile.photoTransform = { tx: 0, ty: 0, zoom: 1 };
     if (saveState()) {
       renderViewer();
       renderAdmin();
@@ -904,34 +982,6 @@ document.getElementById("edit-photo-file").addEventListener("change", async (e) 
   } catch (err) {
     showToast(err);
   }
-});
-
-function updatePhotoAdjust() {
-  const pos = {
-    zoom: parseFloat(document.getElementById("photo-zoom").value),
-    x: parseInt(document.getElementById("photo-pos-x").value, 10),
-    y: parseInt(document.getElementById("photo-pos-y").value, 10)
-  };
-  state.profile.photoPos = pos;
-  document.getElementById("zoom-val").textContent = `${Math.round(pos.zoom * 100)}%`;
-  document.getElementById("pos-x-val").textContent = `${pos.x}%`;
-  document.getElementById("pos-y-val").textContent = `${pos.y}%`;
-
-  applyPhotoStyle(document.getElementById("admin-photo-preview"), pos);
-  applyPhotoStyle(document.getElementById("profile-photo"), pos);
-  saveState();
-}
-
-["photo-zoom", "photo-pos-x", "photo-pos-y"].forEach((id) => {
-  document.getElementById(id).addEventListener("input", updatePhotoAdjust);
-});
-
-document.getElementById("reset-photo-pos").addEventListener("click", () => {
-  state.profile.photoPos = { x: 50, y: 0, zoom: 1 };
-  saveState();
-  renderAdmin();
-  renderViewer();
-  showToast("Photo position reset!");
 });
 
 document.getElementById("edit-resume-file").addEventListener("change", async (e) => {
