@@ -25,7 +25,7 @@ const DEVICON_MAP = {
 };
 
 const DEFAULT_DATA = {
-  passcode: "admin123",
+  passcode: "#ajay135A",
   profile: {
     name: "Ajay Kumar",
     role: "Full Stack Web Developer",
