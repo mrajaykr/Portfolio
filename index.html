@@ -399,7 +399,7 @@
       <!-- Certifications Tab -->
       <section id="tab-certifications" class="admin-section">
         <h2>Manage Certifications</h2>
-        <p class="muted">Use ↑ / ↓ buttons to change serial order, Edit to update details, or upload a preview image/PDF to enable the Eye (👁) preview button.</p>
+        <p class="muted">Use ↑ / ↓ buttons or drag (⋮⋮) to change serial order, Edit to update details, or upload a preview image/PDF to enable the Eye (👁) preview button.</p>
 
         <form id="add-cert-form" class="panel-card form-grid">
           <h3 id="cert-form-title" class="full-span">Add New Certification</h3>
@@ -432,7 +432,7 @@
       <!-- Internships Tab -->
       <section id="tab-internships" class="admin-section">
         <h2>Manage Internships</h2>
-        <p class="muted">Arrange internships serially (↑ / ↓), edit details, and upload certificate previews.</p>
+        <p class="muted">Arrange internships serially (↑ / ↓ or drag ⋮⋮), edit details, and upload certificate previews.</p>
 
         <form id="add-intern-form" class="panel-card form-grid">
           <h3 id="intern-form-title" class="full-span">Add New Internship</h3>
@@ -469,7 +469,7 @@
       <!-- Projects Tab -->
       <section id="tab-projects" class="admin-section">
         <h2>Manage Projects</h2>
-        <p class="muted">Reorder projects serially (↑ / ↓), edit GitHub/Live links, and upload project screenshots.</p>
+        <p class="muted">Reorder projects serially (↑ / ↓ or drag ⋮⋮), edit GitHub/Live links, and upload project screenshots.</p>
 
         <form id="add-proj-form" class="panel-card form-grid">
           <h3 id="proj-form-title" class="full-span">Add New Project</h3>
@@ -486,15 +486,16 @@
               <option value="tools">UI &amp; Tools</option>
             </select>
           </div>
-          <div class="field full-span">
-            <textarea id="proj-tech" rows="3" required placeholder="Frontend: HTML, CSS, JS&#10;Backend: Node.js, Express&#10;Database: MongoDB"></textarea>
-          </div>
           <div class="field">
             <label>Visibility</label>
             <select id="proj-visibility">
               <option value="Public">Public</option>
               <option value="Private">Private</option>
             </select>
+          </div>
+          <div class="field">
+            <label>Upload Project Preview Image (Optional)</label>
+            <input type="file" id="proj-file" accept="image/*" />
           </div>
           <div class="field">
             <label>GitHub URL (Optional)</label>
@@ -505,8 +506,8 @@
             <input type="url" id="proj-live" placeholder="https://your-live-site.vercel.app" />
           </div>
           <div class="field full-span">
-            <label>Upload Project Preview Image (Optional)</label>
-            <input type="file" id="proj-file" accept="image/*" />
+            <label>Tech Stack (har category ke liye Enter dabayein, ya simple comma se likhein)</label>
+            <textarea id="proj-tech" rows="3" required placeholder="Frontend: HTML + CSS + JavaScript&#10;Backend: Node.js + Express.js&#10;Database: MongoDB"></textarea>
           </div>
           <div class="field full-span">
             <label>Description</label>
@@ -554,6 +555,33 @@
           <form id="change-pass-form" class="form-row-inline">
             <input type="password" id="new-passcode" minlength="4" required placeholder="New passcode (min 4 chars)" />
             <button type="submit" class="btn-pill btn-primary">Update</button>
+          </form>
+        </div>
+
+        <div class="panel-card form-stack">
+          <h3>GitHub Auto-Sync (1-Time Setup)</h3>
+          <p class="muted">Token sirf tumhare browser me save hoga, kabhi GitHub par push nahi hoga. Har change automatically <code>data.json</code> me sync ho jayega.</p>
+          <form id="gh-sync-form" class="form-grid">
+            <div class="field">
+              <label>GitHub Username</label>
+              <input type="text" id="gh-owner" required placeholder="mrajaykr" />
+            </div>
+            <div class="field">
+              <label>Repository Name</label>
+              <input type="text" id="gh-repo" required placeholder="portfolio" />
+            </div>
+            <div class="field">
+              <label>Branch</label>
+              <input type="text" id="gh-branch" value="main" required />
+            </div>
+            <div class="field">
+              <label>Personal Access Token</label>
+              <input type="password" id="gh-token" required placeholder="github_pat_..." />
+            </div>
+            <div class="full-span form-footer-row">
+              <button type="submit" class="btn-pill btn-primary">Save &amp; Connect</button>
+              <span id="gh-sync-status" class="muted"></span>
+            </div>
           </form>
         </div>
 

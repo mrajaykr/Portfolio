@@ -1,4 +1,6 @@
 const STORAGE_KEY = "ajay_dashboard_portfolio_v2";
+const GH_CONFIG_KEY = "ajay_gh_sync_config";
+let syncTimer = null;
 
 const DEVICON_MAP = {
   html: "https://cdn.jsdelivr.net/gh/devicons/devicon/icons/html5/html5-original.svg",
@@ -240,6 +242,7 @@ const DEFAULT_DATA = {
 let state = loadState();
 let activeProjectFilter = "all";
 let quickUploadTarget = null;
+let dragSrc = null;
 
 function loadState() {
   try {
@@ -254,9 +257,11 @@ function loadState() {
   }
 }
 
-function saveState() {
+function saveState(skipSync = false) {
   try {
+    state.savedAt = Date.now();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (!skipSync) scheduleGitHubSync();
     return true;
   } catch (err) {
     showToast("Storage full! Use smaller image/PDF files.");
@@ -477,12 +482,15 @@ function renderProjects() {
               .map((t) => {
                 if (t.includes(":")) {
                   const [label, ...rest] = t.split(":");
-                  return `<div class="tech-group-line"><strong>${label.trim()}:</strong> ${rest.join(":").trim()}</div>`;
+                  return `<div class="tech-group-row">
+                    <span class="tech-group-label">${label.trim()}:</span>
+                    <span class="tech-tag">${rest.join(":").trim()}</span>
+                  </div>`;
                 }
                 return `<span class="tech-tag">${t}</span>`;
               })
-             .join("")}
-            </div>
+              .join("")}
+          </div>
         </div>
         <div class="project-footer">
           <div class="project-links-group">
@@ -561,6 +569,15 @@ function renderAdmin() {
   document.getElementById("edit-linkedin").value = profile.linkedin;
   document.getElementById("edit-summary").value = profile.summary;
 
+  const ghCfg = JSON.parse(localStorage.getItem(GH_CONFIG_KEY) || "{}");
+  if (document.getElementById("gh-owner")) {
+    document.getElementById("gh-owner").value = ghCfg.owner || "mrajaykr";
+    document.getElementById("gh-repo").value = ghCfg.repo || "";
+    document.getElementById("gh-branch").value = ghCfg.branch || "main";
+    document.getElementById("gh-token").value = ghCfg.token || "";
+    document.getElementById("gh-sync-status").textContent = ghCfg.token ? "Connected ✓" : "Not connected";
+  }
+
   const t = profile.photoTransform || { tx: 0, ty: 0, zoom: 1 };
   const adminPreview = document.getElementById("admin-photo-preview");
   adminPreview.src = profile.photo || "profile.jpg";
@@ -577,8 +594,9 @@ function renderAdmin() {
     items
       .map(
         (item, idx) => `
-      <div class="admin-row">
+      <div class="admin-row" draggable="true" data-collection="${collection}" data-index="${idx}">
         <div class="admin-row-info">
+          <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
           <span class="serial-num">#${idx + 1}</span>
           <div>
             <strong>${titleFn(item)}</strong>
@@ -623,8 +641,9 @@ function renderAdmin() {
   document.getElementById("admin-skills-list").innerHTML = skills
     .map(
       (s, idx) => `
-      <div class="admin-row">
+      <div class="admin-row" draggable="true" data-collection="skills" data-index="${idx}">
         <div class="admin-row-info">
+          <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
           <span class="serial-num">#${idx + 1}</span>
           <strong>${s.name}</strong>
         </div>
@@ -654,6 +673,53 @@ function renderAdmin() {
           .join("");
 
   lucide.createIcons();
+  initAdminDragSort();
+}
+
+function initAdminDragSort() {
+  document.querySelectorAll(".admin-row[draggable='true']").forEach((row) => {
+    row.addEventListener("dragstart", () => {
+      dragSrc = {
+        collection: row.dataset.collection,
+        index: Number(row.dataset.index)
+      };
+      row.classList.add("dragging");
+    });
+
+    row.addEventListener("dragover", (e) => {
+      if (!dragSrc || dragSrc.collection !== row.dataset.collection) return;
+      e.preventDefault();
+      row.classList.add("drag-over");
+    });
+
+    row.addEventListener("dragleave", () => {
+      row.classList.remove("drag-over");
+    });
+
+    row.addEventListener("drop", (e) => {
+      e.preventDefault();
+      row.classList.remove("drag-over");
+      if (!dragSrc || dragSrc.collection !== row.dataset.collection) return;
+
+      const fromIdx = dragSrc.index;
+      const toIdx = Number(row.dataset.index);
+      if (fromIdx === toIdx) return;
+
+      const arr = state[dragSrc.collection];
+      const [moved] = arr.splice(fromIdx, 1);
+      arr.splice(toIdx, 0, moved);
+
+      saveState();
+      renderViewer();
+      renderAdmin();
+      showToast("Order updated!");
+    });
+
+    row.addEventListener("dragend", () => {
+      row.classList.remove("dragging");
+      dragSrc = null;
+    });
+  });
 }
 
 window.moveItem = (collection, index, direction) => {
@@ -703,8 +769,8 @@ window.editItem = (collection, id) => {
     document.getElementById("proj-title").value = item.title;
     document.getElementById("proj-category").value = item.category;
     document.getElementById("proj-tech").value = item.tech.some((t) => t.includes(":"))
-    ? item.tech.join("\n")
-    : item.tech.join(", ");
+      ? item.tech.join("\n")
+      : item.tech.join(", ");
     document.getElementById("proj-visibility").value = item.visibility;
     document.getElementById("proj-github").value = item.github || item.link || "";
     document.getElementById("proj-live").value = item.live || "";
@@ -878,12 +944,17 @@ document.getElementById("mobile-menu-btn").addEventListener("click", () => {
   document.getElementById("nav-links").classList.toggle("open");
 });
 
-// Active Nav highlight on click
+// Active Nav highlight & Home scroll-to-top
 document.querySelectorAll(".nav-link").forEach((link) => {
-  link.addEventListener("click", () => {
+  link.addEventListener("click", (e) => {
     document.querySelectorAll(".nav-link").forEach((l) => l.classList.remove("active"));
     link.classList.add("active");
     document.getElementById("nav-links").classList.remove("open");
+
+    if (link.dataset.section === "home") {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   });
 });
 
@@ -927,7 +998,7 @@ document.getElementById("contact-form").addEventListener("submit", (e) => {
     text: document.getElementById("msg-text").value.trim(),
     date: new Date().toLocaleDateString("en-IN")
   });
-  saveState();
+  saveState(true); // Visitor message stays local unless backend/Web3Forms is added
   e.target.reset();
   document.getElementById("contact-status").textContent = "Message sent successfully!";
   setTimeout(() => (document.getElementById("contact-status").textContent = ""), 3000);
@@ -1113,9 +1184,10 @@ document.getElementById("add-proj-form").addEventListener("submit", async (e) =>
   try {
     const uploaded = await processUploadedFile(file);
     const rawTech = document.getElementById("proj-tech").value.trim();
-    const parsedTech = rawTech.includes("\n") || rawTech.includes(":")
-      ? rawTech.split("\n").map((t) => t.trim()).filter(Boolean)
-      : rawTech.split(",").map((t) => t.trim()).filter(Boolean);
+    const parsedTech =
+      rawTech.includes("\n") || rawTech.includes(":")
+        ? rawTech.split("\n").map((t) => t.trim()).filter(Boolean)
+        : rawTech.split(",").map((t) => t.trim()).filter(Boolean);
 
     const payload = {
       title: document.getElementById("proj-title").value.trim(),
@@ -1189,5 +1261,95 @@ document.getElementById("reset-data-btn").addEventListener("click", () => {
   }
 });
 
-// Init
-renderViewer();
+/* ================= GITHUB AUTO-SYNC ================= */
+function scheduleGitHubSync() {
+  const cfg = JSON.parse(localStorage.getItem(GH_CONFIG_KEY) || "null");
+  if (!cfg || !cfg.owner || !cfg.repo || !cfg.token) return;
+
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => pushDataToGitHub(cfg), 1500);
+}
+
+async function pushDataToGitHub(cfg) {
+  const statusEl = document.getElementById("gh-sync-status");
+  if (statusEl) statusEl.textContent = "Syncing to GitHub...";
+
+  const apiUrl = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/data.json`;
+  const headers = {
+    Authorization: `Bearer ${cfg.token}`,
+    Accept: "application/vnd.github+json",
+    "Content-Type": "application/json"
+  };
+
+  try {
+    let sha = undefined;
+    const getRes = await fetch(`${apiUrl}?ref=${cfg.branch}`, { headers });
+    if (getRes.ok) {
+      const existing = await getRes.json();
+      sha = existing.sha;
+    }
+
+    const jsonStr = JSON.stringify(state, null, 2);
+    const base64Content = btoa(unescape(encodeURIComponent(jsonStr)));
+
+    const putRes = await fetch(apiUrl, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({
+        message: "Update portfolio data via Admin CMS",
+        content: base64Content,
+        branch: cfg.branch,
+        ...(sha ? { sha } : {})
+      })
+    });
+
+    if (!putRes.ok) {
+      const errData = await putRes.json();
+      throw new Error(errData.message || "GitHub sync failed");
+    }
+
+    if (statusEl) statusEl.textContent = "Synced to GitHub ✓";
+    showToast("Auto-synced to GitHub! Live in ~30s.");
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `Sync error: ${err.message}`;
+    showToast(`GitHub sync failed: ${err.message}`);
+  }
+}
+
+document.getElementById("gh-sync-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const cfg = {
+    owner: document.getElementById("gh-owner").value.trim(),
+    repo: document.getElementById("gh-repo").value.trim(),
+    branch: document.getElementById("gh-branch").value.trim() || "main",
+    token: document.getElementById("gh-token").value.trim()
+  };
+  localStorage.setItem(GH_CONFIG_KEY, JSON.stringify(cfg));
+  showToast("GitHub connected! Syncing current data...");
+  pushDataToGitHub(cfg);
+});
+
+// Init: Live site par data.json se auto-load karega
+async function initApp() {
+  try {
+    const res = await fetch(`data.json?v=${Date.now()}`);
+    if (res.ok) {
+      const remoteData = await res.json();
+      const localSavedAt = state.savedAt || 0;
+      const remoteSavedAt = remoteData.savedAt || 0;
+
+      if (!localStorage.getItem(STORAGE_KEY) || remoteSavedAt >= localSavedAt) {
+        state = remoteData;
+        if (!state.profile.photoTransform) {
+          state.profile.photoTransform = { tx: 0, ty: 0, zoom: 1 };
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+    }
+  } catch {
+    // Fallback to localStorage / DEFAULT_DATA
+  }
+  renderViewer();
+}
+
+initApp();

@@ -41,6 +41,11 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 94px;
+}
+section[id],
+#home {
+  scroll-margin-top: 90px;
 }
 
 body {
@@ -737,11 +742,19 @@ a {
   color: var(--muted);
 }
 
-.tech-group-line {
+.tech-group-row {
   width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tech-group-label {
   font-size: 0.78rem;
+  font-weight: 600;
   color: var(--muted);
-  line-height: 1.5;
+  white-space: nowrap;
 }
 
 .tech-group-line strong {
@@ -1078,6 +1091,29 @@ select:focus {
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
+}
+
+.admin-row[draggable="true"] {
+  cursor: grab;
+}
+
+.admin-row.dragging {
+  opacity: 0.45;
+  border-style: dashed;
+  border-color: var(--primary);
+}
+
+.admin-row.drag-over {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-soft);
+}
+
+.drag-handle {
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  user-select: none;
+  cursor: grab;
 }
 
 .admin-row-info {
